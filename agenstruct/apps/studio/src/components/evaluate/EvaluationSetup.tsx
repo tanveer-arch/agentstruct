@@ -9,11 +9,19 @@
  */
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FlaskConical, Hammer, Play } from "lucide-react";
+import { FlaskConical, Hammer, Play, Search } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { useEvaluate } from "@/lib/evaluate/store";
+import {
+  EMPTY_HISTORY_FILTERS,
+  deriveHistoryFilterOptions,
+  filterEvaluations,
+  hasActiveHistoryFilters,
+  type EvaluationHistoryFilters,
+} from "@/lib/evaluate/historyFilter";
 import { providerForModel, type ProvidersStatus } from "@/lib/run/types";
 import {
   EVAL_MODE_DESCRIPTIONS,
@@ -314,17 +322,40 @@ export function EvaluationSetup() {
   );
 }
 
+const historySelectClass =
+  "w-full rounded-xl border border-line-soft bg-ink/60 px-2.5 py-2 text-xs text-mist focus:border-aqua/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua";
+const historyLabelClass =
+  "mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-mist-faint";
+
 export function EvaluationHistory() {
   const { state, selectEvaluation, dispatch } = useEvaluate();
   const evaluations = state.evaluations;
+  const [filters, setFilters] = useState<EvaluationHistoryFilters>(EMPTY_HISTORY_FILTERS);
+
+  const options = useMemo(() => deriveHistoryFilterOptions(evaluations), [evaluations]);
+  const active = hasActiveHistoryFilters(filters);
+  const filtered = useMemo(
+    () => filterEvaluations(evaluations, filters),
+    [evaluations, filters],
+  );
+  const visible = active ? filtered : evaluations.slice(0, 12);
+
+  const clearFilters = () => setFilters(EMPTY_HISTORY_FILTERS);
+
   return (
     <section className="rounded-3xl border border-line bg-panel/70 p-5 shadow-panel">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-mist-faint">
           Evaluation history
         </h2>
-        <span className="text-xs text-mist-faint">
-          {evaluations.length} run{evaluations.length === 1 ? "" : "s"}
+        <span
+          className="text-xs text-mist-faint"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {state.core === "online" && evaluations.length > 0 && active
+            ? `${filtered.length} of ${evaluations.length} run${evaluations.length === 1 ? "" : "s"}`
+            : `${evaluations.length} run${evaluations.length === 1 ? "" : "s"}`}
         </span>
       </div>
       {state.core !== "online" ? (
@@ -338,54 +369,199 @@ export function EvaluationHistory() {
           changes a completed record.
         </p>
       ) : (
-        <ul className="mt-4 space-y-2">
-          {evaluations.slice(0, 12).map((evaluation) => {
-            const selected = state.selectedEvaluationId === evaluation.eval_id;
-            const m = evaluation.metrics;
-            return (
-              <li key={evaluation.eval_id}>
+        <>
+          <div
+            role="search"
+            aria-label="Filter evaluation history"
+            className="mt-4 space-y-2.5"
+          >
+            <div className="relative">
+              <label htmlFor="eval-history-search" className="sr-only">
+                Search evaluation history
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-faint"
+                aria-hidden
+              />
+              <input
+                id="eval-history-search"
+                type="search"
+                value={filters.query}
+                onChange={(e) =>
+                  setFilters((prev) => ({ ...prev, query: e.target.value }))
+                }
+                placeholder="Search harness, dataset, id, model…"
+                className="w-full rounded-xl border border-line-soft bg-ink/60 px-3 py-2 pl-9 text-sm text-mist placeholder:text-mist-faint focus:border-aqua/50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="min-w-0">
+                <label htmlFor="eval-history-dataset" className={historyLabelClass}>
+                  Dataset
+                </label>
+                <select
+                  id="eval-history-dataset"
+                  value={filters.dataset}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, dataset: e.target.value }))
+                  }
+                  className={historySelectClass}
+                >
+                  <option value="">All datasets</option>
+                  {options.datasets.map((dataset) => (
+                    <option key={dataset} value={dataset}>
+                      {dataset}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="eval-history-harness" className={historyLabelClass}>
+                  Harness
+                </label>
+                <select
+                  id="eval-history-harness"
+                  value={filters.harness}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, harness: e.target.value }))
+                  }
+                  className={historySelectClass}
+                >
+                  <option value="">All harnesses</option>
+                  {options.harnesses.map((harness) => (
+                    <option key={harness} value={harness}>
+                      {harness}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="eval-history-mode" className={historyLabelClass}>
+                  Mode
+                </label>
+                <select
+                  id="eval-history-mode"
+                  value={filters.mode}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, mode: e.target.value }))
+                  }
+                  className={historySelectClass}
+                >
+                  <option value="">All modes</option>
+                  {options.modes.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {mode}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="eval-history-status" className={historyLabelClass}>
+                  Status
+                </label>
+                <select
+                  id="eval-history-status"
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, status: e.target.value }))
+                  }
+                  className={historySelectClass}
+                >
+                  <option value="">All statuses</option>
+                  {options.statuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {active && (
+              <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => {
-                    void selectEvaluation(evaluation.eval_id);
-                    dispatch({ type: "tab", tab: "results" });
-                  }}
-                  className={cn(
-                    "block w-full rounded-2xl border px-3.5 py-3 text-left transition-colors",
-                    selected
-                      ? "border-aqua/50 bg-aqua/10"
-                      : "border-line bg-white/[0.02] hover:border-aqua/30",
-                  )}
+                  onClick={clearFilters}
+                  className="rounded-full border border-line-soft px-3 py-1 text-xs font-semibold text-mist-dim transition-colors hover:border-aqua/40 hover:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua"
                 >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <Badge tone={evalStatusTone(evaluation.status)}>
-                      {evaluation.status}
-                    </Badge>
-                    <span className="text-sm font-semibold text-mist">
-                      {evaluation.harness_name}
-                    </span>
-                    <span className="text-xs text-mist-faint">· {evaluation.dataset_name}</span>
-                    <span className="ml-auto text-[11px] text-mist-faint">
-                      {new Date(evaluation.created_at).toLocaleString()}
-                    </span>
-                  </span>
-                  <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-mist-dim">
-                    <span>
-                      {m.passed}/{m.total} passed
-                      {typeof m.success_rate === "number" ? ` · ${(m.success_rate * 100).toFixed(0)}%` : ""}
-                    </span>
-                    <span>
-                      {formatUsd(m.total_cost_usd)}
-                      {m.cost_estimated ? " est." : ""}
-                    </span>
-                    <span>{evaluation.mode}</span>
-                    <span className="font-mono">v{evaluation.dataset_version}</span>
-                  </span>
+                  Clear filters
                 </button>
-              </li>
-            );
-          })}
-        </ul>
+              </div>
+            )}
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-line-soft bg-ink/40 px-4 py-4">
+              <p className="text-sm text-mist-dim">
+                No evaluations match the current search or filters.
+              </p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-3 rounded-full border border-aqua/40 bg-aqua/10 px-3.5 py-1.5 text-xs font-semibold text-aqua transition-colors hover:bg-aqua/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua"
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <>
+              <ul className="mt-4 space-y-2">
+                {visible.map((evaluation) => {
+                  const selected = state.selectedEvaluationId === evaluation.eval_id;
+                  const m = evaluation.metrics;
+                  return (
+                    <li key={evaluation.eval_id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void selectEvaluation(evaluation.eval_id);
+                          dispatch({ type: "tab", tab: "results" });
+                        }}
+                        className={cn(
+                          "block w-full rounded-2xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua",
+                          selected
+                            ? "border-aqua/50 bg-aqua/10"
+                            : "border-line bg-white/[0.02] hover:border-aqua/30",
+                        )}
+                      >
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Badge tone={evalStatusTone(evaluation.status)}>
+                            {evaluation.status}
+                          </Badge>
+                          <span className="text-sm font-semibold text-mist">
+                            {evaluation.harness_name}
+                          </span>
+                          <span className="text-xs text-mist-faint">· {evaluation.dataset_name}</span>
+                          <span className="ml-auto text-[11px] text-mist-faint">
+                            {new Date(evaluation.created_at).toLocaleString()}
+                          </span>
+                        </span>
+                        <span className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-mist-dim">
+                          <span>
+                            {m.passed}/{m.total} passed
+                            {typeof m.success_rate === "number" ? ` · ${(m.success_rate * 100).toFixed(0)}%` : ""}
+                          </span>
+                          <span>
+                            {formatUsd(m.total_cost_usd)}
+                            {m.cost_estimated ? " est." : ""}
+                          </span>
+                          <span>{evaluation.mode}</span>
+                          <span className="font-mono">v{evaluation.dataset_version}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!active && evaluations.length > 12 && (
+                <p className="mt-3 text-xs text-mist-faint">
+                  Showing 12 most recent of {evaluations.length} — search or filter to find older runs.
+                </p>
+              )}
+            </>
+          )}
+        </>
       )}
     </section>
   );
