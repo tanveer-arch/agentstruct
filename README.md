@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/hero.svg" alt="Agenstruct — agents fail outside the model, engineer the harness around it" width="100%"></p>
+<p align="center"><img src="assets/demo.gif" alt="Agenstruct — agents fail outside the model, engineer the harness around it" width="100%"></p>
 
 <p align="center">
 <img src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white">
