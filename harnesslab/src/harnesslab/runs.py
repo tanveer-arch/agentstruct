@@ -53,12 +53,15 @@ import signal
 import subprocess
 import sys
 import tempfile
+import queue 
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+
+
 
 from .package import EXPORTER_VERSION, build_package, spec_fingerprint
 from .primitives import HarnessSpec
@@ -104,6 +107,15 @@ DEFAULT_TIMEOUT_S = 120
 MAX_TIMEOUT_S = 600
 MAX_OUTPUT_LINES = 500  # stdout/stderr lines kept per run record
 
+def _terminate_proc(proc: subprocess.Popen, force: bool = False) -> None:
+    if hasattr(os, "killpg"):
+        sig = signal.SIGKILL if force else signal.SIGTERM
+        try:
+            os.killpg(proc.pid, sig)
+            return
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+    proc.kill() if force else proc.terminate()
 
 def get_runs_dir() -> Path:
     """Local trace + run-history directory (PRD §5.17: local persistence)."""
@@ -412,7 +424,8 @@ class RunManager:
     def trace_raw(self, run_id: str) -> str | None:
         trace_path = self.runs_dir / f"{run_id}.jsonl"
         try:
-            return trace_path.read_text()
+            return trace_path.read_bytes().decode("utf-8")
+
         except FileNotFoundError:
             return None
 
@@ -498,7 +511,8 @@ class RunManager:
             proc = self._procs.get(run_id)
         if proc is not None and proc.poll() is None:
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                _terminate_proc(proc, force=False)
+
             except (ProcessLookupError, PermissionError):
                 proc.terminate()
         return True
@@ -603,8 +617,18 @@ class RunManager:
                 self._procs[rec.run_id] = proc
             try:
                 assert proc.stdout is not None
-                # Read stdout live so the studio can stream it; the
-                # process is also bounded by the timeout below.
+                out_q: queue.Queue[str | None] = queue.Queue()
+
+                def _reader() -> None:
+                    try:
+                        for raw_line in iter(proc.stdout.readline, ""):
+                            out_q.put(raw_line)
+                    finally:
+                        out_q.put(None)
+
+                reader = threading.Thread(target=_reader, daemon=True)
+                reader.start()
+
                 deadline = time.monotonic() + timeout_s
                 lines: list[str] = []
                 while True:
@@ -613,15 +637,13 @@ class RunManager:
                         raise subprocess.TimeoutExpired(argv, timeout_s)
                     if self._cancel.get(rec.run_id):
                         raise _Cancelled()
-                    # readline with a short poll so cancel/timeout stay
-                    # responsive even while the process is quiet.
-                    ready, _, _ = select.select([proc.stdout], [], [], min(0.5, remaining))
-                    if not ready:
-                        if proc.poll() is not None:
+                    try:
+                        line = out_q.get(timeout=min(0.5, remaining))
+                    except queue.Empty:
+                        if proc.poll() is not None and not reader.is_alive() and out_q.empty():
                             break
                         continue
-                    line = proc.stdout.readline()
-                    if not line:
+                    if line is None:
                         break
                     lines.append(line)
                     self._append_output(rec, line)
@@ -633,19 +655,18 @@ class RunManager:
                     self._update(rec)
                 exit_code = proc.wait(timeout=max(0.0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    proc.kill()
+                _terminate_proc(proc, force=True)
                 proc.wait()
                 rec.status = "timed_out"
                 rec.exit_code = None
                 rec.error = (
                     f"Run exceeded the {timeout_s}s timeout and was terminated."
                 )
+            
             except _Cancelled:
                 try:
-                    os.killpg(proc.pid, signal.SIGTERM)
+                    _terminate_proc(proc, force=False)
+
                 except (ProcessLookupError, PermissionError):
                     proc.terminate()
                 proc.wait()
