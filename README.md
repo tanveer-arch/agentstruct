@@ -305,7 +305,7 @@ npm run lint
 npm run build
 ```
 
-CI runs the same checks without provider API keys.
+CI runs the same checks without provider API keys. For an example workflow that runs harness lint, build, and dry-run/mock evaluations in CI (and how dry-run/mock differs from live evaluations), see [agenstruct/docs/CI_EVALS.md](agenstruct/docs/CI_EVALS.md) and [examples/github-actions/harness-evals.yml](examples/github-actions/harness-evals.yml).
 
 ## Known limitations
 
