@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { EMPTY_RUN_HISTORY_FILTERS, filterRunHistory, type RunHistoryFilters } from "@/lib/run/history";
 import { useRun } from "@/lib/run/store";
+import { getRunHistoryViewState } from "@/lib/run/view-state";
 
 const STATUS_DOT: Record<string, string> = {
   completed: "bg-aqua",
@@ -34,6 +35,11 @@ export function RunHistory() {
   const [filters, setFilters] = useState<RunHistoryFilters>(EMPTY_RUN_HISTORY_FILTERS);
   const { matchingCount, visibleRuns } = filterRunHistory(runs, filters);
   const hasFilters = filters.query.trim() !== "" || filters.mode !== "all" || filters.status !== "all";
+    const viewState = getRunHistoryViewState({
+    core: state.core,
+    runs,
+    visibleRuns,
+  });
   const canClear = hasFilters || filters.query !== "";
   return (
     <section aria-labelledby="run-history-heading" className="rounded-3xl border border-line bg-panel/70 p-5 shadow-panel">
@@ -45,11 +51,11 @@ export function RunHistory() {
           <span className="text-xs text-mist-faint">{runs.length} run{runs.length === 1 ? "" : "s"}</span>
         )}
       </div>
-      {state.core !== "online" ? (
+      {viewState === "checking" || viewState === "offline" ? (
         <p className="mt-4 text-sm text-mist-dim">
           History lives on the Python core — start it to see past runs.
         </p>
-      ) : runs.length === 0 ? (
+      ) : viewState === "empty" ? (
         <p className="mt-4 text-sm leading-relaxed text-mist-dim">
           No runs yet. Your executions will appear here with their status,
           cost and trace — and stay here after a reload.
@@ -113,7 +119,7 @@ export function RunHistory() {
               </button>
             </div>
           </div>
-          {visibleRuns.length === 0 ? (
+          {viewState === "no-matches" ? (
             <p className="mt-4 text-sm leading-relaxed text-mist-dim">
               No runs match these filters. Try a different search or clear the filters.
             </p>
