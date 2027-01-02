@@ -457,3 +457,35 @@ def test_create_response_carries_full_metrics_shape(client):
     # And the run still completes with real metrics afterwards.
     evaluation = wait_terminal(client, res.json()["evaluation_id"])
     assert evaluation["metrics"]["total"] == 3
+
+
+def test_create_response_isolated_from_fast_worker_thread(client, monkeypatch):
+    """Regression: even if the background evaluation thread completes
+    synchronously before create_evaluation() returns to the API handler,
+    the HTTP 202 response must still contain the immutable initial queued
+    snapshot with zero-case metrics instead of racing with _execute()."""
+    real_start = __import__("threading").Thread.start
+
+    def start_synchronously(self):
+        if self.name.startswith("eval-"):
+            self.run()
+        else:
+            real_start(self)
+
+    monkeypatch.setattr(__import__("threading").Thread, "start", start_synchronously)
+    spec = example_spec()
+    dataset = make_dataset(client)
+    res = client.post("/api/evaluations", json=eval_body(spec, dataset, "mock"))
+    monkeypatch.setattr(__import__("threading").Thread, "start", real_start)
+
+    assert res.status_code == 202, res.text
+    initial = res.json()["evaluation"]
+    assert initial["status"] == "queued"
+    assert initial["metrics"]["total"] == 0
+    assert initial["metrics"]["success_rate"] is None
+    assert initial["metrics"]["total_cost_usd"] == 0
+    assert initial["metrics"]["cost_estimated"] is False
+
+    evaluation = client.get(f"/api/evaluations/{res.json()['evaluation_id']}").json()["evaluation"]
+    assert evaluation["status"] == "completed"
+    assert evaluation["metrics"]["total"] == 3

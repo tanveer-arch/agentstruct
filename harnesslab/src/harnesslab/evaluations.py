@@ -40,6 +40,7 @@ restart is marked failed on load, never resurrected.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -310,9 +311,22 @@ class EvaluationManager:
     def _save_record(self, rec: EvalRecord) -> None:
         record_dir = self._record_dir(rec.eval_id)
         record_dir.mkdir(parents=True, exist_ok=True)
-        tmp = record_dir / "record.json.tmp"
-        tmp.write_text(json.dumps(rec.to_dict(), indent=2))
-        os.replace(tmp, record_dir / "record.json")
+        # Unique temp file so overlapping writes (e.g. a retiring worker
+        # thread racing with restart recovery on the same directory)
+        # never clobber or unlink each other's .tmp file.
+        fd, tmp_name = tempfile.mkstemp(
+            dir=record_dir, prefix="record.", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec.to_dict(), indent=2))
+            os.replace(tmp_name, record_dir / "record.json")
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
 
     def _update(self, rec: EvalRecord) -> None:
         with self._lock:
@@ -468,8 +482,13 @@ class EvaluationManager:
         with self._lock:
             self._records[rec.eval_id] = rec
             self._save_record(rec)
+            # Snapshot before starting the worker thread so the caller
+            # (e.g. POST /api/evaluations) always serializes the initial
+            # queued record with zero-case metrics even if _execute
+            # mutates `rec` before the HTTP response is built.
+            initial = copy.deepcopy(rec)
         thread.start()
-        return rec, None
+        return initial, None
 
     def cancel_evaluation(self, eval_id: str) -> bool:
         """Ask a queued/running evaluation to stop. False if unknown or
