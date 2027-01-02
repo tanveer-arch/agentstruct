@@ -22,6 +22,30 @@ Thanks for helping build Agenstruct. The project is a local-first visual IDE for
 
 Prerequisites: Python 3.10+, Node.js 20+, npm.
 
+### One-command setup (recommended)
+
+POSIX (macOS / Linux):
+
+```bash
+./scripts/dev.sh
+```
+
+Windows PowerShell:
+
+```powershell
+.\scripts\dev.ps1
+```
+
+Both scripts check prerequisites, create `harnesslab/.venv` if needed, install Python core and Studio dependencies, start the Python core (`127.0.0.1:8000` by default) and wait for `/api/health`, then start Studio at http://localhost:3000. Any failure stops immediately and prints the named step that failed. Press `Ctrl+C` to stop both services.
+
+Optional core URL override:
+
+```bash
+NEXT_PUBLIC_AGENSTRUCT_CORE_URL=http://127.0.0.1:8000 ./scripts/dev.sh
+```
+
+### Manual two-terminal setup
+
 Python core:
 
 ```bash
