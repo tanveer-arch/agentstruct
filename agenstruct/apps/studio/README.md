@@ -53,8 +53,12 @@ Changing Studio origin or core host/port may require updating the Python core CO
 
 ## Checks
 
+Run the Vitest suite with Node.js 20.19 or later in 20.x, 22.12 or later
+in 22.x, or Node.js 24+. Tests run without a Python core or provider keys.
+
 ```bash
 npx tsc --noEmit
+npm test
 npm run lint
 npm run build
 ```

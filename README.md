@@ -1,12 +1,55 @@
-# Agenstruct
+<p align="center"><img src="assets/demo.gif" alt="Agenstruct — agents fail outside the model, engineer the harness around it" width="100%"></p>
 
-**Design the harness. Own the code. Prove it works.**
+<p align="center">
+<img src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white">
+<img src="https://img.shields.io/badge/tests-227_passing-7c3aed?style=for-the-badge">
+<img src="https://img.shields.io/badge/license-MIT-111827?style=for-the-badge">
+<img src="https://img.shields.io/badge/SWOC-Season_7-0f766e?style=for-the-badge">
+<img src="https://img.shields.io/github/stars/tanveer-arch/agentstruct?style=for-the-badge&color=f59e0b">
+</p>
 
-Agenstruct is an open-source, local-first visual IDE for building, integrating, running and evaluating AI agent harnesses.
+<p align="center"><b>Quick Start</b> · <b>Demo</b> · <b>Architecture</b> · <b>Contributing</b> · <b>SWOC Issues</b></p>
 
-![Agenstruct landing page](agenstruct/docs/design/redesign-preview/final-landing-desktop.png)
+**Agents fail outside the model. Engineer the harness around it.**
 
-> Status: working local MVP core. The Build → Run → Evaluate → Replay → Compare loop is implemented for mock execution and dry-run evaluation. Live provider execution code exists but has not yet been verified with a real provider key. BYOA Level 1 callable adapter and HarnessSpec schema versioning shipped 2026-12-27; framework adapters are planned, not shipped. Licensed under the [MIT License](LICENSE).
+Agenstruct is a local-first visual IDE for building, integrating, running and evaluating AI agent harnesses: context, memory, tool permissions, cost, recovery and verification. Compose visually, compile to readable Python you own, run locally, prove changes with traces and evaluations. No cloud account, no API key needed for first mock run.
+
+## Quick start (5 minutes)
+
+```bash
+git clone https://github.com/tanveer-arch/agentstruct.git
+cd agentstruct
+# follow setup in CONTRIBUTING.md, then open the studio locally
+```
+
+First success: Build Studio opens, six harness categories on canvas, mock run produces trace events at $0.
+
+## Why Agenstruct
+
+| Capability | What it changes |
+|---|---|
+| Visual harness builder | Architecture visible, not buried in prompts |
+| Compile to Python | Code you own, no lock-in |
+| BYOA adapter | Wrap existing agent, no rewrite |
+| Guardrails + cost caps | Tools and budget enforced before damage |
+| Traces, replay, A/B | Evidence, not vibes |
+| Honest status | Mock, dry-run and live clearly separated |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Studio[Next.js Studio] --> Core[FastAPI Python core]
+  Core --> Spec[HarnessSpec]
+  Spec --> Pkg[Generated Python package]
+  Pkg --> Evidence[Traces / Evaluations / Replay]
+```
+
+## Contribute (SWOC Season 7)
+
+New contributors welcome. Pick a good-first-issue, share a brief plan, get assigned, open PR. Maintainer reviews leniently: nitpicks never block a merge, guidance is exact and beginner-friendly. See CONTRIBUTING.md.
+
+---
 
 ## The problem
 
@@ -48,6 +91,8 @@ Implemented today: Run Studio, mock runs, dry-run evaluation, Trace Explorer, da
 ![Run Studio local mock execution](agenstruct/apps/studio/public/run-studio-trace.webp)
 
 The screenshot above is the real Run Studio after a local **mock** execution (`797ef8e3a8ba`, four trace events). It is not a live model run and not a benchmark.
+
+Run history searches the full local history by run ID or harness name (case-insensitive) and filters by execution mode and status. The newest 12 matching runs are displayed, with a matching count; clear the filters to return to recent runs. Filtering does not change persisted records or the selected trace.
 
 Execution modes are deliberately distinct:
 
@@ -260,7 +305,7 @@ npm run lint
 npm run build
 ```
 
-CI runs the same checks without provider API keys.
+CI runs the same checks without provider API keys. For an example workflow that runs harness lint, build, and dry-run/mock evaluations in CI (and how dry-run/mock differs from live evaluations), see [agenstruct/docs/CI_EVALS.md](agenstruct/docs/CI_EVALS.md) and [examples/github-actions/harness-evals.yml](examples/github-actions/harness-evals.yml).
 
 ## Known limitations
 

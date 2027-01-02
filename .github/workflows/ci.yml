@@ -53,6 +53,8 @@ jobs:
         run: npm ci
       - name: TypeScript check
         run: npx tsc --noEmit
+      - name: Run frontend unit tests
+        run: npm test
       - name: Lint
         run: npm run lint
       - name: Production build
