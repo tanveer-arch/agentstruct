@@ -20,13 +20,13 @@ export const viewport: Viewport = {
 
 
 export const metadata: Metadata = {
-  title: "Agenstruct · Build the Harness. Own the Intelligence.",
+  title: "Agenstruct · Design the harness. Own the code. Prove it works.",
   description:
     "Design, integrate and evaluate reliable AI agent harnesses. Compose runtime infrastructure visually, generate Python you own, and prove your agent's reliability through reproducible experiments.",
   metadataBase: new URL("https://agenstruct.dev"),
   icons: { icon: "/agenstruct.svg" },
   openGraph: {
-    title: "Agenstruct · Build the Harness. Own the Intelligence.",
+    title: "Agenstruct · Design the harness. Own the code. Prove it works.",
     description:
       "An open-source, local-first visual IDE for building, integrating and evaluating AI agent harnesses.",
     type: "website",

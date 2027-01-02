@@ -35,7 +35,7 @@ First success: Build Studio opens, six harness categories on canvas, mock run pr
 | Traces, replay, A/B | Evidence, not vibes |
 | Honest status | Mock, dry-run and live clearly separated |
 
-## Architecture
+## Architecture overview
 
 ```mermaid
 flowchart LR
@@ -257,7 +257,7 @@ python -m support_agent lint
 
 ## Generated Python package
 
-A valid support-agent build currently generates 12 files:
+A valid support-agent build currently generates 13 files:
 
 ```text
 support-agent-harness/
@@ -273,6 +273,7 @@ support-agent-harness/
     ├── runtime.py
     ├── evals.py
     ├── lint.py
+    ├── verification.py
     └── __main__.py
 ```
 
@@ -311,11 +312,10 @@ CI runs the same checks without provider API keys. For an example workflow that 
 
 - Live provider run/evaluation/comparison has not been verified.
 - Framework adapters, MCP, public SDK, and Custom Component SDK are planned. BYOA is Level 1 only: internal agent tool/model calls are not intercepted.
-- HarnessSpec is versioned (`schema_version: "1.0"`) with legacy migration; the Studio frontend does not send the field yet (server migrates).
+- HarnessSpec is versioned (`schema_version: "1.1"`) with legacy migration from unversioned / `1.0` specs; the Studio frontend does not send the field yet (server migrates).
 - Subprocess execution is not a hardened sandbox.
 - Generated packages need re-export after core runtime fixes.
-- No frontend or end-to-end test suite exists yet.
-- History search/pagination is incomplete.
+- Run history search and mode/status filtering are implemented (newest 12 matching runs shown); full pagination is still incomplete.
 - Large traces have not been load-tested in the browser.
 - The name Agenstruct is a working name; final brand/domain/trademark clearance is not complete.
 
@@ -323,7 +323,7 @@ CI runs the same checks without provider API keys. For an example workflow that 
 
 1. ~~Public repository and SWOC readiness~~ — done 2026-12-27.
 2. ~~Generic Python callable adapter with an honest enforcement contract~~ — done 2026-12-27 (Level 1).
-3. ~~HarnessSpec versioning and migrations~~ — done 2026-12-27 (schema 1.0).
+3. ~~HarnessSpec versioning and migrations~~ — done 2026-12-27 (schema 1.0, migrated to 1.1 below).
 4. ~~Runtime Verification primitive~~ — done 2026-12-27 (schema 1.1).
 5. Live provider verification.
 6. Python SDK, Custom Component SDK, MCP, and one framework adapter.
