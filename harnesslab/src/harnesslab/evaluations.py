@@ -39,7 +39,7 @@ listing, sorted by creation time. A run interrupted by a server
 restart is marked failed on load, never resurrected.
 """
 from __future__ import annotations
-
+import queue
 import json
 import os
 import re
@@ -88,6 +88,15 @@ DEFAULT_EVAL_TIMEOUT_S = 300
 MAX_EVAL_TIMEOUT_S = 600
 _TRACE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
+def _terminate_proc(proc: subprocess.Popen, force: bool = False) -> None:
+    if hasattr(os, "killpg"):
+        sig = signal.SIGKILL if force else signal.SIGTERM
+        try:
+            os.killpg(proc.pid, sig)
+            return
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+    proc.kill() if force else proc.terminate()
 
 def get_evaluations_dir() -> Path:
     """Local evaluation-record directory (PRD §5.18: local persistence)."""
@@ -364,7 +373,7 @@ class EvaluationManager:
         if base not in trace_path.parents:
             return None
         try:
-            return trace_path.read_text()
+            return trace_path.read_bytes().decode("utf-8")
         except OSError:
             return None
 
@@ -482,7 +491,7 @@ class EvaluationManager:
             proc = self._procs.get(eval_id)
         if proc is not None and proc.poll() is None:
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                _terminate_proc(proc, force=False)
             except (ProcessLookupError, PermissionError):
                 proc.terminate()
         return True
@@ -580,49 +589,87 @@ class EvaluationManager:
             lines: list[str] = []
             try:
                 assert proc.stdout is not None
+                out_q: queue.Queue[str | None] = queue.Queue()
+
+                def _reader() -> None:
+                    try:
+                        for raw_line in iter(proc.stdout.readline, ""):
+                            out_q.put(raw_line)
+                    finally:
+                        out_q.put(None)
+
+                reader = threading.Thread(target=_reader, daemon=True)
+                reader.start()
+
                 deadline = time.monotonic() + timeout_s
-                while True:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise subprocess.TimeoutExpired(argv, timeout_s)
-                    if self._cancel.get(rec.eval_id):
-                        raise _Cancelled()
-                    ready, _, _ = select.select([proc.stdout], [], [], min(0.5, remaining))
-                    if not ready:
-                        if proc.poll() is not None:
-                            break
-                        continue
-                    line = proc.stdout.readline()
-                    if not line:
-                        break
+
+                def _consume_line(line: str) -> None:
                     lines.append(line)
                     self._append_output(rec, line)
-                    # Live per-case progress: the eval command prints
-                    # one JSON object per completed case, then a
-                    # summary. Anything else is plain output text.
+
+                    # Live per-case progress.
                     try:
                         payload = json.loads(line)
                     except json.JSONDecodeError:
                         payload = None
+
                     if isinstance(payload, dict) and payload.get("type") == "case":
                         rec.results.append(_clean_case_result(payload))
                         self._update(rec)
                     elif isinstance(payload, dict) and payload.get("type") == "summary":
+                        nonlocal summary
                         summary = payload
+
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise subprocess.TimeoutExpired(argv, timeout_s)
+
+                    if self._cancel.get(rec.eval_id):
+                        raise _Cancelled()
+
+                    try:
+                        line = out_q.get(timeout=min(0.5, remaining))
+                    except queue.Empty:
+                        if (
+                            proc.poll() is not None
+                            and not reader.is_alive()
+                            and out_q.empty()
+                        ):
+                            break
+                        continue
+
+                    if line is None:
+                        break
+
+                    _consume_line(line)
+
                 exit_code = proc.wait(timeout=max(0.0, deadline - time.monotonic()))
+                reader.join(timeout=2.0)
+
+                while True:
+                    try:
+                        line = out_q.get_nowait()
+                    except queue.Empty:
+                        break
+                    if line is None:
+                        continue
+                    _consume_line(line)
+
             except subprocess.TimeoutExpired:
+                _terminate_proc(proc, force=True)
                 try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
+                    proc.wait(timeout=5.0)
+                except subprocess.TimeoutExpired:
                     proc.kill()
-                proc.wait()
+                    proc.wait()
                 rec.status = "timed_out"
                 rec.error = (
                     f"Evaluation exceeded the {timeout_s}s timeout and was terminated."
                 )
             except _Cancelled:
                 try:
-                    os.killpg(proc.pid, signal.SIGTERM)
+                    _terminate_proc(proc, force=False)
                 except (ProcessLookupError, PermissionError):
                     proc.terminate()
                 proc.wait()

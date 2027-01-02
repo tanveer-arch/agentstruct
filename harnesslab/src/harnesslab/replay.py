@@ -206,6 +206,6 @@ def validate_trace_text(raw: str) -> ReplayTrace:
     )
 
 
-def build_replay_trace(raw: str) -> dict:
+def build_replay_trace(raw) -> dict:
     """Validated replay payload for one stored trace (JSON-ready)."""
     return validate_trace_text(raw).to_dict()

@@ -132,7 +132,7 @@ def test_vendored_runtime_is_the_real_runtime():
     src_dir = Path(harnesslab.__file__).resolve().parent
     for module in ("primitives.py", "runtime.py", "evals.py", "lint.py"):
         generated = next(f.content for f in build.files if f.path == f"src/support_agent/{module}")
-        original = (src_dir / module).read_text()
+        original = (src_dir / module).read_text(encoding="utf-8")
         assert generated.endswith(original), module  # verbatim, plus header
 
 

@@ -129,7 +129,7 @@ def test_mock_run_end_to_end(client, runs_dir):
     assert "run_started" in names
     assert "done" in names
     assert "run_completed" in names
-    assert trace.json()["raw"] == trace_path.read_text()
+    assert trace.json()["raw"] == trace_path.read_bytes().decode("utf-8")
 
     # History survives a manager restart (same runs dir, fresh manager).
     reset_manager(runs_dir)

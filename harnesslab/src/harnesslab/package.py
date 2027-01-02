@@ -113,7 +113,7 @@ def _vendored_source(module: str) -> str:
     import harnesslab
 
     src_dir = Path(harnesslab.__file__).resolve().parent
-    original = (src_dir / module).read_text()
+    original = (src_dir / module).read_text(encoding="utf-8")
     header = (
         f"# Vendored from the harnesslab core v{EXPORTER_VERSION} — the real\n"
         "# runtime implementation, copied verbatim at export time. Edit it\n"
@@ -546,5 +546,5 @@ def write_package(spec: HarnessSpec, out_dir: Path) -> PackageBuild:
     for f in build.files:
         target = dest / f.path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(f.content)
+        target.write_text(f.content,encoding="utf-8")
     return build
