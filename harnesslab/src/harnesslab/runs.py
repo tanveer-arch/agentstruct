@@ -662,16 +662,7 @@ class RunManager:
                 rec.error = (
                     f"Run exceeded the {timeout_s}s timeout and was terminated."
                 )
-            except _Cancelled:
-                _terminate_proc(proc, force=False)
-
-                
-                proc.wait()
-                rec.status = "timed_out"
-                rec.exit_code = None
-                rec.error = (
-                    f"Run exceeded the {timeout_s}s timeout and was terminated."
-                )
+            
             except _Cancelled:
                 try:
                     _terminate_proc(proc, force=False)
