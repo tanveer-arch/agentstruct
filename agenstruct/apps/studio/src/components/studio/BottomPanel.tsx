@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { draftToPayload } from "@/lib/studio/api";
 import { useStudio } from "@/lib/studio/store";
 import type { BottomTab } from "@/lib/studio/store";
-import type { BuildStage } from "@/lib/studio/types";
+import { PRIMITIVE_BY_DISPLAY, type BuildStage } from "@/lib/studio/types";
 
 const BUILD_STAGES: Array<{ id: BuildStage; label: string; hint: string }> = [
   { id: "validating", label: "Validating", hint: "real Python-core validation" },
@@ -76,14 +76,7 @@ export function BottomPanel() {
       dispatch({ type: "set-drawer", which: "inspector", open: true });
       return;
     }
-    const map: Record<string, string> = {
-      "Context Budget": "context",
-      Memory: "memory",
-      Guardrails: "guardrails",
-      "Cost Budget": "cost",
-      Recovery: "recovery",
-    };
-    const id = map[primitive];
+    const id = PRIMITIVE_BY_DISPLAY[primitive];
     if (id) {
       dispatch({ type: "select", id });
       dispatch({ type: "set-drawer", which: "inspector", open: true });

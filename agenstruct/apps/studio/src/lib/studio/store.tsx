@@ -36,6 +36,7 @@ import {
   snapshotRegistry,
   validateSpec,
 } from "./api";
+import { importSpecFile } from "./importSpec";
 import {
   BUILD_STORAGE_KEY,
   DRAFT_STORAGE_KEY,
@@ -50,6 +51,7 @@ import {
   type ExportPreview,
   type NodePosition,
   type PrimitiveId,
+  type PydanticError,
   type RegistryPayload,
   type ValidationResult,
 } from "./types";
@@ -58,6 +60,8 @@ export type CoreStatus = "checking" | "online" | "offline";
 export type BottomTab = "spec" | "validation" | "build";
 
 export type Notice = { kind: "info" | "error"; text: string };
+
+export type ImportFailure = { fileName: string; errors: PydanticError[] };
 
 export interface StudioState {
   registry: RegistryPayload | null;
@@ -73,6 +77,9 @@ export interface StudioState {
   dirty: boolean;
   savedAt: string | null;
   notice: Notice | null;
+  importing: boolean;
+  /** Why the last import was refused. Stays until dismissed, unlike a notice. */
+  importFailure: ImportFailure | null;
   bottomTab: BottomTab;
   bottomOpen: boolean;
   paletteOpen: boolean;
@@ -102,6 +109,8 @@ type Action =
   | { type: "set-build-result"; result: BuildResult }
   | { type: "set-viewer"; open: boolean; file?: string | null }
   | { type: "set-notice"; notice: Notice | null }
+  | { type: "set-importing"; value: boolean }
+  | { type: "set-import-failure"; failure: ImportFailure | null }
   | { type: "set-bottom"; tab?: BottomTab; open?: boolean }
   | { type: "set-drawer"; which: "palette" | "inspector"; open: boolean }
   | { type: "load-draft"; spec: DraftSpec; present: PrimitiveId[]; positions: Record<string, NodePosition>; fromStorage?: boolean }
@@ -123,7 +132,7 @@ const initialBuild: BuildState = {
   viewerFile: null,
 };
 
-const initialState: StudioState = {
+export const initialState: StudioState = {
   registry: null,
   registrySource: null,
   core: "checking",
@@ -137,6 +146,8 @@ const initialState: StudioState = {
   dirty: false,
   savedAt: null,
   notice: null,
+  importing: false,
+  importFailure: null,
   bottomTab: "spec",
   bottomOpen: true,
   paletteOpen: false,
@@ -152,7 +163,7 @@ function markBuildOutdated(state: StudioState): StudioState {
   return { ...state, build: { ...state.build, outdated: true } };
 }
 
-function reducer(state: StudioState, action: Action): StudioState {
+export function reducer(state: StudioState, action: Action): StudioState {
   switch (action.type) {
     case "registry":
       return { ...state, registry: action.registry, registrySource: action.source };
@@ -324,6 +335,10 @@ function reducer(state: StudioState, action: Action): StudioState {
       };
     case "set-notice":
       return { ...state, notice: action.notice };
+    case "set-importing":
+      return { ...state, importing: action.value };
+    case "set-import-failure":
+      return { ...state, importFailure: action.failure };
     case "set-bottom":
       return {
         ...state,
@@ -345,6 +360,7 @@ function reducer(state: StudioState, action: Action): StudioState {
         selected: null,
         validation: null,
         lastValidatedAt: null,
+        importFailure: null,
         // A draft restored from storage is already saved (dirty:false).
         // A fresh load (example, new harness) is NOT saved yet — mark it
         // dirty so the debounced autosave persists it; otherwise leaving
@@ -368,6 +384,7 @@ export interface StudioApi {
   downloadBuild: () => Promise<void>;
   saveDraft: () => void;
   loadExample: () => Promise<void>;
+  importSpec: (file: File) => Promise<void>;
   newHarness: () => void;
   downloadSpec: () => void;
 }
@@ -807,6 +824,40 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /** Replace the draft with an exported harness.yaml. The draft is only
+   *  touched after the core has accepted the whole file. */
+  const importSpec = useCallback(async (file: File) => {
+    dispatch({ type: "set-importing", value: true });
+    dispatch({ type: "set-import-failure", failure: null });
+    try {
+      const result = await importSpecFile(file);
+      if (!result.ok) {
+        dispatch({
+          type: "set-import-failure",
+          failure: { fileName: file.name, errors: result.errors },
+        });
+        return;
+      }
+      const present = PRIMITIVE_IDS.filter((id) => result.draft[id] !== undefined);
+      dispatch({ type: "load-draft", spec: result.draft, present, positions: {} });
+      dispatch({ type: "set-validation", result: result.validation });
+      dispatch({
+        type: "set-notice",
+        notice: { kind: "info", text: `Imported ${file.name}, validated by the Python core.` },
+      });
+    } catch {
+      dispatch({
+        type: "set-notice",
+        notice: {
+          kind: "error",
+          text: "Import failed — the Python core did not answer. Your harness was not changed.",
+        },
+      });
+    } finally {
+      dispatch({ type: "set-importing", value: false });
+    }
+  }, []);
+
   const newHarness = useCallback(() => {
     dispatch({ type: "load-draft", spec: defaultDraft(), present: [], positions: {} });
     dispatch({
@@ -848,10 +899,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       downloadBuild,
       saveDraft,
       loadExample,
+      importSpec,
       newHarness,
       downloadSpec,
     }),
-    [state, addComponent, removeComponent, runValidation, runBuild, downloadBuild, saveDraft, loadExample, newHarness, downloadSpec],
+    [state, addComponent, removeComponent, runValidation, runBuild, downloadBuild, saveDraft, loadExample, importSpec, newHarness, downloadSpec],
   );
 
   return <StudioContext.Provider value={api}>{children}</StudioContext.Provider>;

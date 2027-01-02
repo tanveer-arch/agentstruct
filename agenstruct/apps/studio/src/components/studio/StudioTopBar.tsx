@@ -3,8 +3,9 @@
  */
 "use client";
 
-import { ArrowLeft, Download, FilePlus2, FlaskConical, Hammer, PanelBottom, PanelLeft, PanelRight, Play, Save } from "lucide-react";
+import { ArrowLeft, Download, FilePlus2, FlaskConical, Hammer, PanelBottom, PanelLeft, PanelRight, Play, Save, Upload } from "lucide-react";
 import Link from "next/link";
+import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { CORE_URL } from "@/lib/studio/api";
 import { useStudio } from "@/lib/studio/store";
@@ -12,8 +13,9 @@ import { BrandIcon } from "@/components/landing/BrandIcon";
 import { Button } from "@/components/ui/Button";
 
 export function StudioTopBar() {
-  const { state, runValidation, runBuild, saveDraft, loadExample, newHarness, downloadSpec, dispatch } =
+  const { state, runValidation, runBuild, saveDraft, loadExample, importSpec, newHarness, downloadSpec, dispatch } =
     useStudio();
+  const importInput = useRef<HTMLInputElement>(null);
 
   const errorCount =
     (state.validation?.errors.length ?? 0) +
@@ -116,6 +118,32 @@ export function StudioTopBar() {
           className="hidden items-center gap-1.5 rounded-full border border-line-soft px-3 py-1.5 text-xs font-medium text-mist-dim hover:border-aqua/40 hover:text-mist md:flex"
         >
           <FlaskConical size={13} /> Example
+        </button>
+        <input
+          ref={importInput}
+          type="file"
+          accept=".yaml,.yml"
+          aria-label="harness.yaml to import"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            // Cleared so that choosing the same file again, after fixing it, still fires.
+            e.target.value = "";
+            if (file) void importSpec(file);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => importInput.current?.click()}
+          disabled={state.importing || state.core !== "online"}
+          title={
+            state.core !== "online"
+              ? "Start the Python core first: harnesslab serve"
+              : "Open an exported harness.yaml. It replaces the current harness"
+          }
+          className="hidden items-center gap-1.5 rounded-full border border-line-soft px-3 py-1.5 text-xs font-medium text-mist-dim hover:border-aqua/40 hover:text-mist disabled:pointer-events-none disabled:opacity-50 md:flex"
+        >
+          <Upload size={13} /> {state.importing ? "Importing…" : "Import YAML"}
         </button>
         <button
           type="button"

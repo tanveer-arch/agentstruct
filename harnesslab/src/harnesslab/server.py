@@ -26,6 +26,7 @@ POST /api/validate    — validate a draft spec: Pydantic schema errors +
                         core serializes
 GET  /api/spec/default — a fresh default HarnessSpec
 GET  /api/spec/example — the support-agent example spec
+POST /api/spec/import  — read an exported harness.yaml back into a spec
 GET  /api/providers/status — which model providers are configured
                               (booleans only — key values never leave here)
 POST /api/runs          — start a run of a *built* spec (fingerprint
@@ -91,6 +92,7 @@ from .runs import (
     get_manager,
     providers_status,
 )
+from .spec_import import load_harness_yaml
 
 __version__ = "0.1.0"
 
@@ -139,20 +141,47 @@ def validate_spec_dict(payload: dict) -> dict:
     try:
         spec = load_harness_spec(payload)
     except ValidationError as exc:
-        return {
-            "valid": False,
-            "errors": [
-                {
-                    "loc": [str(part) for part in err["loc"]],
-                    "msg": err["msg"],
-                    "type": err["type"],
-                }
-                for err in exc.errors()
-            ],
-            "findings": [],
-            "canonical_spec": None,
-            "canonical_json": None,
-        }
+        return _invalid_spec_payload(_schema_errors(exc))
+    return _valid_spec_payload(spec)
+
+
+def import_spec_yaml(text: str) -> dict:
+    """Load harness.yaml text. Same result shape as ``validate_spec_dict``.
+
+    Problems with the file itself (not YAML, unsupported schema version)
+    have an empty ``loc``, because they do not belong to one field.
+    """
+    try:
+        spec = load_harness_yaml(text)
+    except ValidationError as exc:
+        errors = _schema_errors(exc)
+        for err in errors:
+            if err["type"] == "extra_forbidden":
+                err["msg"] = "Unknown field. Check the spelling, or remove it."
+        return _invalid_spec_payload(errors)
+    except ValueError as exc:
+        return _invalid_spec_payload([{"loc": [], "msg": str(exc), "type": "spec_import"}])
+    return _valid_spec_payload(spec)
+
+
+def _schema_errors(exc: ValidationError) -> list[dict]:
+    return [
+        {"loc": [str(part) for part in err["loc"]], "msg": err["msg"], "type": err["type"]}
+        for err in exc.errors()
+    ]
+
+
+def _invalid_spec_payload(errors: list[dict]) -> dict:
+    return {
+        "valid": False,
+        "errors": errors,
+        "findings": [],
+        "canonical_spec": None,
+        "canonical_json": None,
+    }
+
+
+def _valid_spec_payload(spec: HarnessSpec) -> dict:
     findings = lint_spec(spec)
     return {
         "valid": True,
@@ -196,6 +225,17 @@ def components() -> dict:
 @app.post("/api/validate")
 def validate(payload: dict) -> dict:
     return validate_spec_dict(payload)
+
+
+@app.post("/api/spec/import")
+def spec_import(payload: dict) -> dict:
+    """Read a harness.yaml (``{"yaml": "..."}``) back into a canonical spec.
+
+    Always HTTP 200 with a ``valid`` flag, like ``/api/validate``. Nothing
+    is stored: the studio decides what to do with the spec.
+    """
+    text = payload.get("yaml")
+    return import_spec_yaml(text if isinstance(text, str) else "")
 
 
 @app.get("/api/spec/default")
