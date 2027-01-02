@@ -72,10 +72,16 @@ Frontend:
 ```bash
 cd agenstruct/apps/studio
 npx tsc --noEmit
-npm run test:run-history
+npm test
 npm run lint
 npm run build
 ```
+
+For unit tests use Node.js 20.19+, 22.12+ on the 22.x line, or 24+.
+Place pure TypeScript tests beside the code in `src/lib/**/*.test.ts`.
+Import `test` and `expect` from `vitest`. Vitest runs TypeScript directly
+in Node, so tests need no separate compilation step, browser, or live core.
+Use `npm test -- src/lib/replay` to run a single directory.
 
 Ordinary tests and CI must not require provider API keys. Use mock/dry-run paths and deterministic fixtures.
 

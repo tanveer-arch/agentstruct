@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { EMPTY_RUN_HISTORY_FILTERS, filterRunHistory, RUN_HISTORY_LIMIT } from "./history";
 import type { RunRecord, RunStatus } from "./types";
 
