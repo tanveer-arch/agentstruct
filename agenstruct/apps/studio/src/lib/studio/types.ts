@@ -46,6 +46,12 @@ export const PRIMITIVE_BY_FIELD: Record<string, PrimitiveId> = {
   verification: "verification",
 };
 
+export type ByoaCapabilitiesPayload = {
+  source: string;
+  integration_level: string;
+  capabilities: Record<string, string>;
+};
+
 export type JsonSchemaProperty = {
   type?: string | string[];
   anyOf?: Array<{ type?: string; enum?: string[] }>;

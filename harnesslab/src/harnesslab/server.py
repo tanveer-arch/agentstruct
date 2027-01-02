@@ -193,6 +193,19 @@ def components() -> dict:
     return components_payload()
 
 
+@app.get("/api/byoa/capabilities")
+def byoa_capabilities() -> dict:
+    """Expose the live BYOA Level 1 capability matrix from byoa.py so
+    the Studio UI never hardcodes or drifts from actual enforcement."""
+    from .byoa import CAPABILITY_MATRIX
+
+    return {
+        "source": "byoa.CAPABILITY_MATRIX",
+        "integration_level": CAPABILITY_MATRIX["integration_level"],
+        "capabilities": dict(CAPABILITY_MATRIX),
+    }
+
+
 @app.post("/api/validate")
 def validate(payload: dict) -> dict:
     return validate_spec_dict(payload)

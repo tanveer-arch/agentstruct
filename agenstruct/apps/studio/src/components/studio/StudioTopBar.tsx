@@ -3,7 +3,7 @@
  */
 "use client";
 
-import { ArrowLeft, Download, FilePlus2, FlaskConical, Hammer, PanelBottom, PanelLeft, PanelRight, Play, Save } from "lucide-react";
+import { ArrowLeft, Download, FilePlus2, FlaskConical, Hammer, PanelBottom, PanelLeft, PanelRight, Play, Save, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { CORE_URL } from "@/lib/studio/api";
@@ -169,6 +169,13 @@ export function StudioTopBar() {
           className="hidden items-center gap-1.5 rounded-full border border-aqua/40 bg-aqua/5 px-3 py-2 text-xs font-semibold text-aqua transition-colors hover:border-aqua/70 hover:bg-aqua/10 md:flex"
         >
           <FlaskConical size={13} /> Evaluate
+        </Link>
+        <Link
+          href="/studio/integrate"
+          title="Inspect the live BYOA Level 1 capability matrix from the Python core"
+          className="hidden items-center gap-1.5 rounded-full border border-aqua/40 bg-aqua/5 px-3 py-2 text-xs font-semibold text-aqua transition-colors hover:border-aqua/70 hover:bg-aqua/10 md:flex"
+        >
+          <ShieldCheck size={13} /> Integrate
         </Link>
         {state.build.result && (
           <span
