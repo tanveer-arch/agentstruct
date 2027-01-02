@@ -683,8 +683,9 @@ class EvaluationManager:
                     proc.kill()
                     proc.wait()
                 rec.status = "timed_out"
+                rec.exit_code = None
                 rec.error = (
-                    f"Evaluation exceeded the {timeout_s}s timeout and was terminated."
+                    f"Run exceeded the {timeout_s}s timeout and was terminated."
                 )
             except _Cancelled:
                 try:
