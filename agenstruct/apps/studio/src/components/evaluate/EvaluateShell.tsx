@@ -30,6 +30,7 @@ import { DatasetLibrary, DatasetEditor } from "./DatasetLibrary";
 import { EvaluationSetup, EvaluationHistory } from "./EvaluationSetup";
 import { EvaluationResults } from "./EvaluationResults";
 import { Comparison } from "./Comparison";
+import { onTabListKeyDown } from "./tabKeys";
 
 const TABS: Array<{ id: EvalTab; label: string; icon: typeof Database }> = [
   { id: "overview", label: "Overview", icon: BarChart3 },
@@ -113,16 +114,20 @@ function EvaluateTopBar() {
 function TabNav() {
   const { state, dispatch } = useEvaluate();
   return (
-    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Evaluation Studio sections">
+    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Evaluation Studio sections" onKeyDown={onTabListKeyDown}>
       {TABS.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
           type="button"
           role="tab"
+          id={`eval-tab-${id}`}
           aria-selected={state.tab === id}
+          aria-controls={state.tab === id ? "eval-panel" : undefined}
+          tabIndex={state.tab === id ? 0 : -1}
           onClick={() => dispatch({ type: "tab", tab: id })}
           className={cn(
             "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors",
+            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua",
             state.tab === id
               ? "border-aqua/50 bg-aqua/10 text-aqua"
               : "border-line-soft text-mist-dim hover:border-aqua/30 hover:text-mist",
@@ -145,17 +150,20 @@ function TabNav() {
 
 function NoticeBar() {
   const { state } = useEvaluate();
-  if (!state.notice) return null;
+  // The live region stays mounted so that new notices are announced.
   return (
-    <div
-      role="status"
-      className={
-        state.notice.kind === "error"
-          ? "rounded-2xl border border-pink/30 bg-pink/10 px-4 py-3 text-sm text-pink"
-          : "rounded-2xl border border-aqua/30 bg-aqua/10 px-4 py-3 text-sm text-aqua"
-      }
-    >
-      {state.notice.text}
+    <div role="status">
+      {state.notice && (
+        <div
+          className={
+            state.notice.kind === "error"
+              ? "rounded-2xl border border-pink/30 bg-pink/10 px-4 py-3 text-sm text-pink"
+              : "rounded-2xl border border-aqua/30 bg-aqua/10 px-4 py-3 text-sm text-aqua"
+          }
+        >
+          {state.notice.text}
+        </div>
+      )}
     </div>
   );
 }
@@ -186,7 +194,7 @@ function EvaluateWorkspace() {
           <TabNav />
         </div>
 
-        <div className="mt-5">
+        <div className="mt-5" role="tabpanel" id="eval-panel" aria-labelledby={`eval-tab-${state.tab}`}>
           {state.tab === "overview" && <Overview />}
           {state.tab === "datasets" && (
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
