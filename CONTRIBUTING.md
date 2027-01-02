@@ -72,6 +72,7 @@ Frontend:
 ```bash
 cd agenstruct/apps/studio
 npx tsc --noEmit
+npm run test:run-history
 npm run lint
 npm run build
 ```

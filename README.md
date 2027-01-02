@@ -92,6 +92,8 @@ Implemented today: Run Studio, mock runs, dry-run evaluation, Trace Explorer, da
 
 The screenshot above is the real Run Studio after a local **mock** execution (`797ef8e3a8ba`, four trace events). It is not a live model run and not a benchmark.
 
+Run history searches the full local history by run ID or harness name (case-insensitive) and filters by execution mode and status. The newest 12 matching runs are displayed, with a matching count; clear the filters to return to recent runs. Filtering does not change persisted records or the selected trace.
+
 Execution modes are deliberately distinct:
 
 - **Mock run:** real guardrail/cost gates, canned `[mock]` answer, $0, no provider key.

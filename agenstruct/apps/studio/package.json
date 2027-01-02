@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:run-history": "tsc --outDir .next/run-history-tests --module commonjs --moduleResolution node --target ES2017 --esModuleInterop --strict --skipLibCheck src/lib/run/history.test.ts && node --test .next/run-history-tests/history.test.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
