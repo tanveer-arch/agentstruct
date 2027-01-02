@@ -29,9 +29,9 @@ export const harnessComponents: HarnessComponent[] = [
     short: "Context",
     tagline: "What reaches the model and what never gets dropped.",
     capabilities: [
-      "Context assembly & prioritisation",
-      "Token allocation & window limits",
-      "Compaction & protected instructions",
+      "Token budget & window config (schema)",
+      "Compaction threshold config (linted)",
+      "Runtime compaction planned",
     ],
     // y=1.8 (not 2.05): the label sits centred on the node and was
     // clipped by the panel's top edge at 2.05.
@@ -43,9 +43,9 @@ export const harnessComponents: HarnessComponent[] = [
     short: "Memory",
     tagline: "What the agent remembers, retrieves and forgets.",
     capabilities: [
-      "Short-term & persistent memory",
-      "Retrieval & update policies",
-      "Retention & forgetting rules",
+      "Store & retention config (schema)",
+      "Persistent store & retrieval planned",
+      "Forgetting enforcement planned",
     ],
     position: [1.85, 0.95, -0.3],
   },
@@ -66,11 +66,11 @@ export const harnessComponents: HarnessComponent[] = [
     id: "resources",
     name: "Resource Governance",
     short: "Resources",
-    tagline: "Tokens, cost and time. Enforced, not hoped for.",
+    tagline: "Per-run cost budgets enforced before model calls.",
     capabilities: [
-      "Per-run cost & token budgets",
-      "Call, time & iteration limits",
-      "Budget-exhaustion behaviour",
+      "Pre-run cost-estimate gate",
+      "Per-run USD cap & stop behaviour",
+      "Token & call/iteration limits planned",
     ],
     position: [0, -2.05, -0.2],
   },
@@ -80,9 +80,9 @@ export const harnessComponents: HarnessComponent[] = [
     short: "Recovery",
     tagline: "Retries, fallbacks and stop rules that can't loop forever.",
     capabilities: [
-      "Bounded retry & backoff",
-      "Model fallback & checkpoints",
-      "Loop detection & failure classes",
+      "Bounded retry & fallback config",
+      "Loop-stop threshold",
+      "Checkpoint & resume planned",
     ],
     position: [-1.95, -0.75, 0.35],
   },
@@ -138,7 +138,7 @@ export const pillars: Pillar[] = [
       "LangGraph, Pydantic AI, OpenAI Agents SDK and CrewAI, progressively",
       "MCP tools, Ollama & OpenAI-compatible providers",
     ],
-    status: "SDK & adapters, next milestone",
+    status: "BYOA Level 1 live · SDK & adapters planned",
   },
   {
     id: "evaluate",
@@ -158,12 +158,13 @@ export const pillars: Pillar[] = [
 
 /** How It Works diagram data (Step 5). The four-stage loop plus the
  *  approval gate and the feedback loop. All artefact names and event
- *  shapes verified against the implementation before writing (see
- *  docs/design/AGENSTRUCT_HOW_IT_WORKS_SPEC.md, corrections C1-C3):
+ *  shapes verified against the implementation:
  *  the generated package directory is `support-agent-harness/`
  *  (Python package `support_agent`, harness name `support-agent`);
- *  Build Studio has five supported primitives and Runtime Verification
- *  is planned; the gate events are the exact fields runtime.py logs. */
+ *  all six primitives (including Runtime Verification in schema 1.1)
+ *  are shipped in the core schema; the generated package contains
+ *  13 files (including `verification.py`); the gate events are the
+ *  exact fields runtime.py logs. */
 
 export type HowItWorksStage = {
   id: "design" | "build" | "run" | "evaluate";
@@ -185,8 +186,8 @@ export const howItWorksStages: HowItWorksStage[] = [
     where: "Build Studio",
     artefact: "harness.yaml",
     detail:
-      "Five runtime components around one hub, the same canvas as Build Studio. Runtime Verification is planned. Policies are set here: budgets, approvals, retries.",
-    artefactLine: "harness.yaml: HarnessSpec v1",
+      "Six harness categories around one hub (schema 1.1, including Runtime Verification). Policies are set here: budgets, approvals, retries, verification.",
+    artefactLine: "harness.yaml: HarnessSpec v1.1",
   },
   {
     id: "build",
@@ -196,7 +197,7 @@ export const howItWorksStages: HowItWorksStage[] = [
     where: "Compiler",
     artefact: "support-agent-harness/",
     detail:
-      "The spec compiles into a 12-file package: readable, editable, runnable without the studio.",
+      "The spec compiles into a 13-file package: readable, editable, runnable without the studio.",
     artefactLine:
       "support-agent-harness/: pyproject · harness.yaml · src/ · policies/ · evaluations/",
   },
@@ -243,7 +244,7 @@ export const howItWorksArtefacts: HowItWorksArtefact[] = [
   {
     id: "package",
     file: "support-agent-harness/",
-    label: "12-file Python package.",
+    label: "13-file Python package.",
     stage: 1,
   },
   {
@@ -339,7 +340,7 @@ export const demoStages: DemoStage[] = [
     index: "01",
     name: "Design",
     title: "Assemble the harness visually",
-    text: "Six components around one hub, the same canvas as Build Studio. Five are live; Runtime Verification is planned. Each node is a runtime policy with a scope.",
+    text: "Six components around one hub, the same canvas as Build Studio. All six are shipped in schema 1.1 (including Runtime Verification); memory and context compaction enforcement are still planned.",
     where: "Build Studio",
     chip: "support-agent · hub + 6 components · draft spec",
   },
@@ -348,9 +349,9 @@ export const demoStages: DemoStage[] = [
     index: "02",
     name: "Build",
     title: "Compile it into Python you own",
-    text: "The spec compiles into a 12-file package: pyproject, harness.yaml, src/support_agent, policies, evaluations. Readable, editable, runnable without the studio.",
+    text: "The spec compiles into a 13-file package: pyproject, harness.yaml, src/support_agent (including verification.py), policies, evaluations. Readable, editable, runnable without the studio.",
     where: "Compiler",
-    chip: "support-agent · 12 files · spec 778193cad3ed",
+    chip: "support-agent · 13 files · spec 778193cad3ed",
   },
   {
     id: "run",
@@ -390,7 +391,7 @@ export const demoStages: DemoStage[] = [
   },
 ];
 
-/** The real 12-file layout build_package produces for support-agent. */
+/** The real 13-file layout build_package produces for support-agent. */
 export const demoPackageFiles: string[] = [
   "support-agent-harness/",
   "  pyproject.toml",
@@ -404,6 +405,7 @@ export const demoPackageFiles: string[] = [
   "  src/support_agent/runtime.py",
   "  src/support_agent/evals.py",
   "  src/support_agent/lint.py",
+  "  src/support_agent/verification.py",
   "  src/support_agent/__main__.py",
 ];
 
@@ -483,9 +485,9 @@ export type Integration = {
 export const integrations: Integration[] = [
   {
     name: "Generic Python callable",
-    kind: "BYOA · SDK",
-    level: "Planned · P1",
-    note: "Wrap any agent function. Outer budgets and tracing; internal calls need hooks.",
+    kind: "BYOA · Level 1 adapter",
+    level: "Shipped · Level 1",
+    note: "Outer wrapper around any sync/async Python callable. Pre-run cost estimate, opt-in retries, and ctx.check_tool gating; internal calls are not intercepted.",
   },
   {
     name: "LangGraph",
