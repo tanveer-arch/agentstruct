@@ -98,6 +98,17 @@ def test_http_health_and_components():
     assert "gpt-4o-mini" in payload["known_models"]
 
 
+def test_http_byoa_capabilities_matches_live_matrix():
+    from harnesslab.byoa import CAPABILITY_MATRIX
+
+    res = client.get("/api/byoa/capabilities")
+    assert res.status_code == 200
+    payload = res.json()
+    assert payload["source"] == "byoa.CAPABILITY_MATRIX"
+    assert payload["integration_level"] == CAPABILITY_MATRIX["integration_level"]
+    assert payload["capabilities"] == CAPABILITY_MATRIX
+
+
 def test_http_validate_round_trip():
     spec = HarnessSpec(name="http-test")
     spec.cost.max_usd_per_run = 0.0

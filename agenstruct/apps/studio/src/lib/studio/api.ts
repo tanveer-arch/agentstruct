@@ -10,6 +10,7 @@
  * is honestly reported as unavailable. Nothing is ever faked.
  */
 import type {
+  ByoaCapabilitiesPayload,
   DraftSpec,
   ExportPreview,
   RegistryPayload,
@@ -56,6 +57,10 @@ export async function checkCoreHealth(): Promise<boolean> {
 
 export async function fetchComponents(): Promise<RegistryPayload> {
   return (await fetchJson("/api/components")) as RegistryPayload;
+}
+
+export async function fetchByoaCapabilities(): Promise<ByoaCapabilitiesPayload> {
+  return (await fetchJson("/api/byoa/capabilities")) as ByoaCapabilitiesPayload;
 }
 
 export async function validateSpec(
