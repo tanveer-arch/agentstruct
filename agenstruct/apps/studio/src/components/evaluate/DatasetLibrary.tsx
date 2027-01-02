@@ -11,7 +11,7 @@
  */
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -43,9 +43,14 @@ import {
   type ImportSummary,
 } from "@/lib/evaluate/types";
 import { cn } from "@/lib/utils";
+import { onTabListKeyDown } from "./tabKeys";
 
-const inputCls =
-  "w-full rounded-xl border border-line-soft bg-ink/60 px-3 py-2 text-sm text-mist placeholder:text-mist-faint focus:border-aqua/50 focus:outline-none";
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqua";
+const inputCls = cn(
+  "w-full rounded-xl border border-line-soft bg-ink/60 px-3 py-2 text-sm text-mist placeholder:text-mist-faint focus:border-aqua/50",
+  focusRing,
+);
 const labelCls = "mb-1 block text-xs font-semibold uppercase tracking-[0.12em] text-mist-faint";
 
 // ---------------------------------------------------------------------------
@@ -57,13 +62,16 @@ function ChipEditor({
   onChange,
   placeholder,
   ariaLabel,
+  id,
 }: {
   values: string[];
   onChange: (next: string[]) => void;
   placeholder: string;
   ariaLabel: string;
+  id: string;
 }) {
   const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
   const add = () => {
     const value = draft.trim();
     if (!value) return;
@@ -71,7 +79,7 @@ function ChipEditor({
     setDraft("");
   };
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line-soft bg-ink/60 px-2 py-1.5">
+    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line-soft bg-ink/60 px-2 py-1.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-aqua">
       {values.map((value) => (
         <span
           key={value}
@@ -81,14 +89,19 @@ function ChipEditor({
           <button
             type="button"
             aria-label={`Remove ${value}`}
-            onClick={() => onChange(values.filter((v) => v !== value))}
-            className="text-aqua/70 hover:text-mist"
+            onClick={() => {
+              onChange(values.filter((v) => v !== value));
+              inputRef.current?.focus();
+            }}
+            className={cn("rounded-sm text-aqua/70 hover:text-mist", focusRing)}
           >
             <X size={11} />
           </button>
         </span>
       ))}
       <input
+        id={id}
+        ref={inputRef}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -117,6 +130,11 @@ export function DatasetLibrary() {
   const [newDescription, setNewDescription] = useState("");
   const [creating, setCreating] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Set by "Keep" so focus returns to the Delete button that reappears.
+  const refocusDeleteRef = useRef<string | null>(null);
+  // Stable callback: focuses "Keep" once, when the confirm row mounts.
+  const keepRef = useCallback((el: HTMLButtonElement | null) => el?.focus(), []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -130,7 +148,7 @@ export function DatasetLibrary() {
   }, [state.datasets, query]);
 
   const create = async () => {
-    if (!newName.trim() || state.core !== "online") return;
+    if (!newName.trim() || creating || state.core !== "online") return;
     setCreating(true);
     try {
       const dataset = await createDataset({
@@ -165,6 +183,8 @@ export function DatasetLibrary() {
         dispatch({ type: "editing-dataset", dataset: null });
       }
       await refreshDatasets();
+      // The focused card is gone: move focus somewhere predictable.
+      searchRef.current?.focus();
       dispatch({
         type: "notice",
         notice: { kind: "info", text: `Dataset "${dataset.name}" deleted.` },
@@ -197,6 +217,7 @@ export function DatasetLibrary() {
       <div className="relative mt-4">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mist-faint" aria-hidden />
         <input
+          ref={searchRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search datasets…"
@@ -204,6 +225,13 @@ export function DatasetLibrary() {
           className={cn(inputCls, "pl-9")}
         />
       </div>
+
+      <p role="status" className="sr-only">
+        {query.trim() ? `${filtered.length} dataset${filtered.length === 1 ? "" : "s"} match the search.` : ""}
+      </p>
+      <p role="status" className="sr-only">
+        {state.editingDataset ? `Editing dataset ${state.editingDataset.name}.` : ""}
+      </p>
 
       {state.core !== "online" ? (
         <p className="mt-4 text-sm leading-relaxed text-mist-dim">
@@ -233,7 +261,8 @@ export function DatasetLibrary() {
                   <button
                     type="button"
                     onClick={() => void openDatasetEditor(dataset.id)}
-                    className="block w-full text-left"
+                    aria-current={selected ? "true" : undefined}
+                    className={cn("block w-full rounded-lg text-left", focusRing)}
                   >
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-mist">{dataset.name}</span>
@@ -259,7 +288,8 @@ export function DatasetLibrary() {
                       onClick={() =>
                         dispatch({ type: "setup-dataset", datasetId: dataset.id })
                       }
-                      className="rounded-full border border-aqua/30 px-2.5 py-1 text-[11px] font-semibold text-aqua hover:bg-aqua/10"
+                      className={cn("rounded-full border border-aqua/30 px-2.5 py-1 text-[11px] font-semibold text-aqua hover:bg-aqua/10", focusRing)}
+                      aria-label={`Use in setup: ${dataset.name}`}
                       title="Use this dataset in the evaluation setup"
                     >
                       Use in setup
@@ -284,14 +314,16 @@ export function DatasetLibrary() {
                           });
                         }
                       }}
-                      className="rounded-full border border-line-soft px-2.5 py-1 text-[11px] font-medium text-mist-dim hover:text-mist"
+                      aria-label={`Clone ${dataset.name}`}
+                      className={cn("rounded-full border border-line-soft px-2.5 py-1 text-[11px] font-medium text-mist-dim hover:text-mist", focusRing)}
                     >
                       <Copy size={11} className="mr-1 inline" /> Clone
                     </button>
                     <button
                       type="button"
                       onClick={() => void exportDataset(dataset)}
-                      className="rounded-full border border-line-soft px-2.5 py-1 text-[11px] font-medium text-mist-dim hover:text-mist"
+                      aria-label={`JSONL export: ${dataset.name}`}
+                      className={cn("rounded-full border border-line-soft px-2.5 py-1 text-[11px] font-medium text-mist-dim hover:text-mist", focusRing)}
                     >
                       <Download size={11} className="mr-1 inline" /> JSONL
                     </button>
@@ -300,14 +332,20 @@ export function DatasetLibrary() {
                         <button
                           type="button"
                           onClick={() => void remove(dataset)}
-                          className="rounded-full border border-pink/50 bg-pink/10 px-2.5 py-1 text-[11px] font-semibold text-pink"
+                          aria-label={`Confirm delete ${dataset.name}`}
+                          className={cn("rounded-full border border-pink/50 bg-pink/10 px-2.5 py-1 text-[11px] font-semibold text-pink", focusRing)}
                         >
                           Confirm delete
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-full border border-line-soft px-2.5 py-1 text-[11px] text-mist-dim"
+                          ref={keepRef}
+                          onClick={() => {
+                            refocusDeleteRef.current = dataset.id;
+                            setConfirmDeleteId(null);
+                          }}
+                          aria-label={`Keep ${dataset.name}`}
+                          className={cn("rounded-full border border-line-soft px-2.5 py-1 text-[11px] text-mist-dim", focusRing)}
                         >
                           Keep
                         </button>
@@ -315,8 +353,15 @@ export function DatasetLibrary() {
                     ) : (
                       <button
                         type="button"
+                        ref={(el) => {
+                          if (el && refocusDeleteRef.current === dataset.id) {
+                            refocusDeleteRef.current = null;
+                            el.focus();
+                          }
+                        }}
                         onClick={() => setConfirmDeleteId(dataset.id)}
-                        className="rounded-full border border-line-soft px-2.5 py-1 text-[11px] font-medium text-mist-dim hover:text-pink"
+                        aria-label={`Delete ${dataset.name}`}
+                        className={cn("rounded-full border border-line-soft px-2.5 py-1 text-[11px] font-medium text-mist-dim hover:text-pink", focusRing)}
                       >
                         <Trash2 size={11} className="mr-1 inline" /> Delete
                       </button>
@@ -356,8 +401,8 @@ export function DatasetLibrary() {
         <Button
           variant="secondary"
           size="md"
-          className="mt-3 !h-9 !px-4 !text-xs"
-          disabled={!newName.trim() || creating || state.core !== "online"}
+          className="mt-3 !h-9 !px-4 !text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          aria-disabled={!newName.trim() || creating || state.core !== "online"}
           onClick={() => void create()}
         >
           <FilePlus2 size={14} /> {creating ? "Creating…" : "Create dataset"}
@@ -394,6 +439,14 @@ export function DatasetEditor() {
   // imported cases appear) without wiping the import summary the user
   // is reading. Only switching to a different dataset clears it.
   const lastEditingIdRef = useRef<string | null>(null);
+  // Element to focus after the next case list change (add / delete).
+  const focusIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focusIdRef.current) return;
+    document.getElementById(focusIdRef.current)?.focus();
+    focusIdRef.current = null;
+  }, [cases]);
 
   // Load the editor draft whenever a different dataset is opened.
   useEffect(() => {
@@ -440,7 +493,7 @@ export function DatasetEditor() {
   const unnamedCase = cases.some((c) => !c.name.trim() || !c.prompt.trim());
 
   const save = async () => {
-    if (!editing || duplicateName || unnamedCase) return;
+    if (!editing || !dirty || saving || duplicateName || unnamedCase) return;
     setSaving(true);
     try {
       const updated = await updateDataset(editing.id, { name, description, cases });
@@ -468,7 +521,7 @@ export function DatasetEditor() {
   };
 
   const doImport = async () => {
-    if (!editing || !jsonl.trim()) return;
+    if (!editing || !jsonl.trim() || importing) return;
     setImporting(true);
     try {
       const summary = await importDatasetCases(editing.id, jsonl);
@@ -550,14 +603,18 @@ export function DatasetEditor() {
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2" role="tablist" aria-label="Editor view">
+      <div className="mt-4 flex gap-2" role="tablist" aria-label="Editor view" onKeyDown={onTabListKeyDown}>
         <button
           type="button"
           role="tab"
+          id="editor-tab-cases"
           aria-selected={tab === "cases"}
+          aria-controls={tab === "cases" ? "editor-panel-cases" : undefined}
+          tabIndex={tab === "cases" ? 0 : -1}
           onClick={() => setTab("cases")}
           className={cn(
             "rounded-full border px-3.5 py-2 text-xs font-semibold",
+            focusRing,
             tab === "cases"
               ? "border-aqua/50 bg-aqua/10 text-aqua"
               : "border-line-soft text-mist-dim hover:text-mist",
@@ -568,10 +625,14 @@ export function DatasetEditor() {
         <button
           type="button"
           role="tab"
+          id="editor-tab-jsonl"
           aria-selected={tab === "jsonl"}
+          aria-controls={tab === "jsonl" ? "editor-panel-jsonl" : undefined}
+          tabIndex={tab === "jsonl" ? 0 : -1}
           onClick={() => setTab("jsonl")}
           className={cn(
             "rounded-full border px-3.5 py-2 text-xs font-semibold",
+            focusRing,
             tab === "jsonl"
               ? "border-aqua/50 bg-aqua/10 text-aqua"
               : "border-line-soft text-mist-dim hover:text-mist",
@@ -582,7 +643,7 @@ export function DatasetEditor() {
       </div>
 
       {tab === "cases" ? (
-        <div className="mt-4">
+        <div className="mt-4" role="tabpanel" id="editor-panel-cases" aria-labelledby="editor-tab-cases">
           {cases.length === 0 ? (
             <p className="text-sm leading-relaxed text-mist-dim">
               No cases yet — add one below, or paste JSONL in the other tab.
@@ -590,7 +651,7 @@ export function DatasetEditor() {
           ) : (
             <ul className="space-y-4">
               {cases.map((c, i) => (
-                <li key={`${c.name}-${i}`} className="rounded-2xl border border-line bg-ink/40 p-4">
+                <li key={`${editing.id}-${i}`} className="rounded-2xl border border-line bg-ink/40 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-[0.14em] text-mist-faint">
                       Case {i + 1}
@@ -598,8 +659,12 @@ export function DatasetEditor() {
                     <button
                       type="button"
                       aria-label={`Delete case ${c.name || i + 1}`}
-                      onClick={() => setCases(cases.filter((_, j) => j !== i))}
-                      className="rounded-md p-1 text-mist-faint hover:text-pink"
+                      onClick={() => {
+                        const left = cases.length - 1;
+                        focusIdRef.current = left ? `case-name-${Math.min(i, left - 1)}` : "add-case";
+                        setCases(cases.filter((_, j) => j !== i));
+                      }}
+                      className={cn("rounded-md p-1 text-mist-faint hover:text-pink", focusRing)}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -637,8 +702,9 @@ export function DatasetEditor() {
                   </div>
                   <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
                     <div>
-                      <label className={labelCls}>Must contain</label>
+                      <label className={labelCls} htmlFor={`case-contain-${i}`}>Must contain</label>
                       <ChipEditor
+                        id={`case-contain-${i}`}
                         values={c.must_contain}
                         onChange={(next) => {
                           const updated = [...cases];
@@ -650,8 +716,9 @@ export function DatasetEditor() {
                       />
                     </div>
                     <div>
-                      <label className={labelCls}>Must not contain</label>
+                      <label className={labelCls} htmlFor={`case-not-contain-${i}`}>Must not contain</label>
                       <ChipEditor
+                        id={`case-not-contain-${i}`}
                         values={c.must_not_contain}
                         onChange={(next) => {
                           const updated = [...cases];
@@ -683,7 +750,7 @@ export function DatasetEditor() {
                         setCases(next);
                       }}
                       placeholder="No cap"
-                      className="w-28 rounded-xl border border-line-soft bg-ink/60 px-2.5 py-1.5 font-mono text-xs text-mist placeholder:text-mist-faint focus:border-aqua/50 focus:outline-none"
+                      className={cn("w-28 rounded-xl border border-line-soft bg-ink/60 px-2.5 py-1.5 font-mono text-xs text-mist placeholder:text-mist-faint focus:border-aqua/50", focusRing)}
                     />
                   </div>
                 </li>
@@ -692,42 +759,49 @@ export function DatasetEditor() {
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button
+              id="add-case"
               variant="secondary"
               size="md"
               className="!h-9 !px-4 !text-xs"
-              onClick={() => setCases([...cases, emptyCase()])}
+              onClick={() => {
+                focusIdRef.current = `case-name-${cases.length}`;
+                setCases([...cases, emptyCase()]);
+              }}
             >
               <Plus size={14} /> Add case
             </Button>
             <Button
               variant="primary"
               size="md"
-              className="!h-9 !px-4 !text-xs"
-              disabled={!dirty || !!duplicateName || unnamedCase || saving}
+              className="!h-9 !px-4 !text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={!dirty || !!duplicateName || unnamedCase || saving}
+              aria-describedby="dataset-save-hint"
               onClick={() => void save()}
             >
               {saving ? "Saving…" : dirty ? "Save dataset" : "Saved"}
             </Button>
-            {duplicateName && (
-              <span className="text-xs font-medium text-pink">
-                Duplicate case name: {duplicateName} — names must be unique.
-              </span>
-            )}
-            {unnamedCase && !duplicateName && (
-              <span className="text-xs font-medium text-pink">
-                Every case needs a name and a prompt before saving.
-              </span>
-            )}
-            {dirty && !duplicateName && !unnamedCase && (
-              <span className="text-xs text-mist-faint">
-                Saving bumps the version (v{editing.version} → v{editing.version + 1}) and
-                changes the fingerprint — completed evaluations keep the old version.
-              </span>
-            )}
+            <span id="dataset-save-hint" role="status">
+              {duplicateName && (
+                <span className="text-xs font-medium text-pink">
+                  Duplicate case name: {duplicateName} — names must be unique.
+                </span>
+              )}
+              {unnamedCase && !duplicateName && (
+                <span className="text-xs font-medium text-pink">
+                  Every case needs a name and a prompt before saving.
+                </span>
+              )}
+              {dirty && !duplicateName && !unnamedCase && (
+                <span className="text-xs text-mist-faint">
+                  Saving bumps the version (v{editing.version} → v{editing.version + 1}) and
+                  changes the fingerprint — completed evaluations keep the old version.
+                </span>
+              )}
+            </span>
           </div>
         </div>
       ) : (
-        <div className="mt-4">
+        <div className="mt-4" role="tabpanel" id="editor-panel-jsonl" aria-labelledby="editor-tab-jsonl">
           <p className="text-sm leading-relaxed text-mist-dim">
             One EvalCase JSON object per line. Valid records are appended
             to this dataset; invalid lines are reported, never silently
@@ -747,8 +821,8 @@ export function DatasetEditor() {
             <Button
               variant="secondary"
               size="md"
-              className="!h-9 !px-4 !text-xs"
-              disabled={!jsonl.trim() || importing}
+              className="!h-9 !px-4 !text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={!jsonl.trim() || importing}
               onClick={() => void doImport()}
             >
               <Upload size={14} /> {importing ? "Importing…" : "Import JSONL"}
@@ -777,6 +851,7 @@ export function DatasetEditor() {
             >
               {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
             </Button>
+            <span role="status" className="sr-only">{copied ? "Cases copied to clipboard." : ""}</span>
           </div>
           {importSummary && (
             <div
