@@ -45,6 +45,40 @@ function NoticeBar() {
   );
 }
 
+/** Why an import was refused: every problem the core reported, until dismissed. */
+function ImportFailurePanel() {
+  const { state, dispatch } = useStudio();
+  const failure = state.importFailure;
+  if (!failure) return null;
+  return (
+    <div
+      role="alert"
+      className="absolute left-1/2 top-3 z-50 flex max-h-[80%] w-[min(560px,92vw)] -translate-x-1/2 flex-col rounded-2xl border border-pink/50 bg-ink-soft p-4 text-xs text-mist shadow-panel"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-semibold text-pink">Could not import {failure.fileName}</p>
+        <button
+          type="button"
+          aria-label="Dismiss import errors"
+          onClick={() => dispatch({ type: "set-import-failure", failure: null })}
+          className="shrink-0 rounded-full p-0.5 text-mist-dim hover:bg-white/10 hover:text-mist"
+        >
+          <X size={15} />
+        </button>
+      </div>
+      <p className="mt-1 text-mist-dim">Your current harness was not changed.</p>
+      <ul className="mt-3 min-h-0 space-y-1 overflow-y-auto">
+        {failure.errors.map((e, i) => (
+          <li key={i} className="break-words rounded-lg border border-pink/30 bg-pink/5 px-3 py-2">
+            {e.loc.length > 0 && <span className="font-mono text-pink">{e.loc.join(" → ")}: </span>}
+            {e.msg}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function StudioShellInner() {
   const { state, dispatch } = useStudio();
   return (
@@ -58,6 +92,7 @@ function StudioShellInner() {
         <main className="relative min-w-0 flex-1">
           <StudioCanvas />
           <NoticeBar />
+          <ImportFailurePanel />
         </main>
 
         <aside className="hidden w-[320px] shrink-0 border-l border-line-soft bg-ink-soft/60 lg:block">

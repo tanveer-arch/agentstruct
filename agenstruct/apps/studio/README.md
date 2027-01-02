@@ -51,6 +51,14 @@ NEXT_PUBLIC_AGENSTRUCT_CORE_URL=http://127.0.0.1:8000 npm run dev
 
 Changing Studio origin or core host/port may require updating the Python core CORS allowlist.
 
+## Import a harness.yaml
+
+**Import YAML** in Build Studio opens the `harness.yaml` of an exported package and replaces the current harness. The Python core reads the file (`POST /api/spec/import`), so it must be running.
+
+- Specs from an older schema version are migrated. Newer versions are refused.
+- If anything in the file is invalid, every problem is listed and the current harness stays as it is.
+- YAML aliases are not supported, and the limit is 1,000,000 bytes.
+
 ## Checks
 
 Run the Vitest suite with Node.js 20.19 or later in 20.x, 22.12 or later

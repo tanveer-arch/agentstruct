@@ -9,11 +9,12 @@
  * the same Pydantic models) for the palette/inspector, and validation
  * is honestly reported as unavailable. Nothing is ever faked.
  */
-import type {
-  DraftSpec,
-  ExportPreview,
-  RegistryPayload,
-  ValidationResult,
+import {
+  PRIMITIVE_IDS,
+  type DraftSpec,
+  type ExportPreview,
+  type RegistryPayload,
+  type ValidationResult,
 } from "./types";
 import snapshot from "./schema.snapshot.json";
 
@@ -73,6 +74,16 @@ export async function fetchExampleSpec(): Promise<DraftSpec> {
     unknown
   >;
   return canonicalToDraft(canonical);
+}
+
+/** POST /api/spec/import — the core parses and validates a harness.yaml.
+ *  The studio has no YAML parser of its own. */
+export async function importSpecYaml(yaml: string): Promise<ValidationResult> {
+  return (await fetchJson(
+    "/api/spec/import",
+    { method: "POST", body: JSON.stringify({ yaml }) },
+    15000,
+  )) as ValidationResult;
 }
 
 /** POST /api/export/preview — validate + build the package, returning
@@ -141,7 +152,7 @@ export function draftToPayload(draft: DraftSpec): Record<string, unknown> {
     model: draft.model,
     evals: draft.evals,
   };
-  for (const field of ["context", "memory", "guardrails", "cost", "recovery"] as const) {
+  for (const field of PRIMITIVE_IDS) {
     if (draft[field] !== undefined) payload[field] = draft[field];
   }
   return payload;
@@ -171,7 +182,7 @@ export function canonicalToDraft(
         }))
       : [],
   };
-  for (const field of ["context", "memory", "guardrails", "cost", "recovery"] as const) {
+  for (const field of PRIMITIVE_IDS) {
     const value = canonical[field];
     if (value && typeof value === "object") {
       draft[field] = value as Record<string, unknown>;
